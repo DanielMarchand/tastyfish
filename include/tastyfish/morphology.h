@@ -7,6 +7,7 @@
 
 #include <cstdint>
 #include <cmath>
+#include <Eigen/Core>
 
 namespace tastyfish {
 
@@ -14,26 +15,18 @@ namespace tastyfish {
 // Spatial helpers
 // ---------------------------------------------------------------------------
 
-/// A point / vector in 3D space.
-struct Vec3 {
-    float x = 0.0f;
-    float y = 0.0f;
-    float z = 0.0f;
+/// A point / vector in 3D space (backed by Eigen::Vector3f).
+using Vec3 = Eigen::Vector3f;
 
-    Vec3 operator+(const Vec3& o) const { return {x + o.x, y + o.y, z + o.z}; }
-    Vec3 operator-(const Vec3& o) const { return {x - o.x, y - o.y, z - o.z}; }
-    Vec3 operator*(float s) const { return {x * s, y * s, z * s}; }
-    float dot(const Vec3& o) const { return x * o.x + y * o.y + z * o.z; }
-    float length() const { return std::sqrt(dot(*this)); }
-    float length_sq() const { return dot(*this); }
-    Vec3 normalized() const {
-        float l = length();
-        return (l > 1e-8f) ? Vec3{x / l, y / l, z / l} : Vec3{0, 0, 0};
-    }
-};
+/// Normalize a vector, returning zero if the input is near-zero length.
+inline Vec3 safe_normalized(const Vec3& v) {
+    float l = v.norm();
+    return (l > 1e-8f) ? Vec3(v / l) : Vec3::Zero();
+}
 
+/// Euclidean distance between two points.
 inline float distance(const Vec3& a, const Vec3& b) {
-    return (a - b).length();
+    return (a - b).norm();
 }
 
 // ---------------------------------------------------------------------------
@@ -45,8 +38,8 @@ inline float distance(const Vec3& a, const Vec3& b) {
 /// points for bars.
 struct Vertex {
     uint32_t id   = 0;
-    Vec3     pos  = {};        ///< Current 3D position
-    float    mass = 1.0f;      ///< Mass (kg).  0 → pinned / infinite mass.
+    Vec3     pos  = Vec3::Zero();  ///< Current 3D position
+    float    mass = 1.0f;          ///< Mass (kg).  0 → pinned / infinite mass.
 };
 
 /// A bar connecting two vertices.  Bars are the structural elements of the

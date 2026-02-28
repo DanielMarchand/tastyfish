@@ -51,7 +51,7 @@ tastyfish/
 ├── cmake/                          # (empty — reserved for future Find*.cmake)
 ├── include/tastyfish/               # Public headers (all #pragma once)
 │   ├── tastyfish.h                 # Umbrella include
-│   ├── morphology.h                # Vec3, Vertex, Bar, Neuron, Synapse PODs
+│   ├── morphology.h                # Vec3 (Eigen::Vector3f alias), Vertex, Bar, Neuron, Synapse PODs
 │   ├── genome.h                    # Genome struct, factory, serialization
 │   ├── sim_state.h                 # SoA arrays, OrganismSlice, SimState
 │   └── pbd.h                       # PBD solver API + CTRNN step
@@ -146,11 +146,11 @@ Polyscope's bundled GLFW requires X11 development headers: `libxrandr-dev`, `lib
 - **No forward declarations** across headers — each header includes what it needs directly.
 - **Include dependency chain:**
   ```
-  morphology.h  (standalone — only <cstdint>, <cmath>)
+  morphology.h  (<cstdint>, <cmath>, <Eigen/Core>)
       ↑
   genome.h      (includes morphology.h + STL)
       ↑
-  sim_state.h   (includes morphology.h + genome.h)
+  sim_state.h   (includes morphology.h + genome.h + <Eigen/Core>)
       ↑
   pbd.h         (includes sim_state.h)
   ```
@@ -165,20 +165,33 @@ All headers form a single linear dependency chain. The umbrella header `tastyfis
 
 **Purpose:** POD (Plain Old Data) structs for 3D robotic morphology. Zero logic, zero heap allocations, zero virtual methods. Designed for contiguous storage in SoA arrays.
 
-#### Vec3
+#### Vec3 (Eigen::Vector3f)
 
-A 3D float vector with inline arithmetic operators:
-- `operator+`, `operator-`, `operator*` (scalar), `dot()`, `length()`, `length_sq()`, `normalized()`
-- Free function: `distance(a, b)`
-- **Intricacy:** `normalized()` returns zero vector for near-zero length (threshold `1e-8f`) rather than NaN/Inf.
+```cpp
+using Vec3 = Eigen::Vector3f;  // Type alias — all Eigen operators available
+```
+
+A type alias for `Eigen::Vector3f`, providing SIMD-accelerated arithmetic, expression templates, and zero-copy Polyscope interop.
+
+- Arithmetic: `operator+`, `operator-`, `operator*` (scalar), `.dot()`, `.cross()`
+- Norms: `.norm()`, `.squaredNorm()`, `.normalized()`
+- Accessors: `.x()`, `.y()`, `.z()` (function call syntax, NOT field access)
+- Construction: `Vec3(x, y, z)`, `Vec3::Zero()`, `Vec3::UnitY()`, etc.
+- Free function: `distance(a, b)` → `(a - b).norm()`
+- Free function: `safe_normalized(v)` → returns `Vec3::Zero()` for near-zero length (threshold `1e-8f`), avoiding NaN from Eigen's `.normalized()`
+
+**Intricacies:**
+- `Eigen::Vector3f` does **NOT** support aggregate initialization: `{1,2,3}` fails. Use `Vec3(1,2,3)` constructor.
+- Default constructor does **NOT** zero-initialize. Use `Vec3::Zero()` where zero-init is expected.
+- `.x()` returns a reference (lvalue for mutable, const for const). However, it cannot be passed by reference to `read_val()` for deserialization — read to temp floats then construct.
 
 #### Vertex
 
 ```cpp
 struct Vertex {
-    uint32_t id;
-    Vec3     pos;
-    float    mass;  // 0 → pinned (infinite mass)
+    uint32_t id   = 0;
+    Vec3     pos  = Vec3::Zero();  // Defaults to origin
+    float    mass = 1.0f;          // 0 → pinned (infinite mass)
 };
 ```
 
@@ -251,7 +264,7 @@ struct Genome {
 
 - `actuator_count()` — counts bars with `is_actuator == true` via `std::count_if`
 - `sensor_count()` / `motor_count()` — counts neurons by `Role`
-- `center_of_mass()` — mass-weighted average of vertex positions (treats mass ≤ 0 as 1.0)
+- `center_of_mass()` — mass-weighted average of vertex positions using `Vec3::Zero()` accumulator and Eigen vector arithmetic (treats mass ≤ 0 as 1.0)
 - `is_valid()` — comprehensive structural integrity check:
   1. At least 2 vertices, at least 1 bar
   2. Bar endpoints reference valid vertex indices (`v0 < nv && v1 < nv`)
@@ -288,6 +301,8 @@ Deterministic test fixture: 4 vertices (regular tetrahedron with apex at y = √
 #### Serialization
 
 Binary format with magic bytes, documented in detail in [Section 7](#7-serialization-wire-format).
+
+**Intricacy — Eigen deserialization:** Vertex positions are serialized as 3 consecutive floats (`.x()`, `.y()`, `.z()`). During deserialization, they are read into temporary `float px, py, pz` variables and then reconstructed as `Vec3(px, py, pz)` because Eigen's accessor methods cannot be passed by reference to `read_val()`.
 
 ---
 
@@ -327,6 +342,11 @@ Five distinct SoA array structs, each with `reserve()`, `clear()`, and `size()` 
 | `NeuronArrays` | `state`, `bias`, `tau`, `role` (uint8), `input`, `output` | 5 floats + 1 byte per neuron. |
 | `SynapseArrays` | `from`, `to`, `weight` | 2 uint32 + 1 float. from/to are GLOBAL neuron indices. |
 | `ActuatorArrays` | `constraint_idx`, `neuron_idx`, `base_rest_length`, `amplitude` | Maps motor neuron output → bar rest length. All GLOBAL indices. |
+
+**Eigen::Map accessors** — `VertexArrays` and `NeuronArrays` expose `Eigen::Map<Eigen::VectorXf>` wrappers over their raw `std::vector<float>` data. These enable bulk SIMD operations without copying:
+- `VertexArrays`: `pos_x_map()`, `pos_y_map()`, `pos_z_map()`, `vel_x_map()` … `pred_z_map()`, `inv_mass_map()` (14 accessors, mutable + const overloads)
+- `NeuronArrays`: `state_map()`, `bias_map()`, `tau_map()`, `input_map()`, `output_map()` (5 accessors, mutable + const overloads)
+- Maps are created in function scope only — they are invalidated if the underlying `std::vector` reallocates.
 
 **Intricacy — VertexArrays::resize():** Initializes `inv_mass` to 1.0f (not 0), meaning newly resized vertices default to unit mass, not pinned. However, `add_organism()` doesn't use `resize()` — it uses `push_back()` per vertex.
 
@@ -418,11 +438,11 @@ The `pbd_step()` function orchestrates all sub-steps in this exact order:
 - Uses the SimState's `dt` field.
 
 **`pbd_damp_velocities`:**
-- Uniform multiplicative damping: `vel *= damping` on all three axes of all vertices.
-- **Intricacy:** This damps ALL motion equally — including desired locomotion translation. The AGENT_PLAN notes this as a known limitation and references rigid-body-aware damping as a potential improvement.
+- Vectorized via `Eigen::Map`: `vel_x_map() *= damping;` (×3 channels). Uniform multiplicative damping on all vertices.
+- **Intricacy:** This damps ALL motion equally — including desired locomotion translation. Rigid-body-aware damping is a potential improvement.
 
 **`pbd_predict_positions`:**
-- Simple Euler prediction: `pred = pos + vel * dt`.
+- Vectorized via `Eigen::Map`: `pred_x_map() = pos_x_map() + vel_x_map() * dt;` (×3 channels).
 
 **`pbd_apply_actuators`:**
 - For each actuator: `signal = 2 * neuron_output - 1` (maps [0,1] → [-1,1]).
@@ -439,10 +459,10 @@ The `pbd_step()` function orchestrates all sub-steps in this exact order:
 - **Intricacy — Stiffness interpretation:** The `stiffness` parameter scales the correction directly. At stiffness=1.0, the full correction is applied. At stiffness=0.5, only half the error is corrected per iteration. This is standard PBD but NOT the XPBD compliance-based formulation; behaviour is iteration-count-dependent.
 
 **`pbd_update_velocities`:**
-- `vel = (pred - pos) / dt`. Guards against dt < 1e-12.
+- Vectorized via `Eigen::Map`: `vel_x_map() = (pred_x_map() - pos_x_map()) * inv_dt;` (×3 channels). Guards against dt < 1e-12.
 
 **`pbd_finalize_positions`:**
-- `pos = pred`. Simple copy.
+- Vectorized via `Eigen::Map`: `pos_x_map() = pred_x_map();` (×3 channels).
 
 **`pbd_ground_collision`:**
 - Only processes unpinned vertices below ground: `py[i] < ground_y`.
@@ -748,10 +768,11 @@ For each vertex below ground:
 13. **No version migration.** Version is stored but only version 1 exists and no upgrade path.
 14. **Little-endian only.** No byte swapping for big-endian platforms.
 15. **Fitness not persisted.** Lost during serialize/deserialize cycle.
+16. **Deserialization reads to temp floats.** Because `Eigen::Vector3f` accessors (`.x()`) return by reference from an expression, they cannot be passed to `read_val()`. Vertex positions are deserialized as `float px, py, pz;` then reconstructed as `Vec3(px, py, pz)`.
 
 ### Build
 
-16. **TetrahedronGenome vertex 2** uses simplified coordinates: not a perfectly regular tetrahedron.
+17. **TetrahedronGenome vertex 2** uses simplified coordinates: not a perfectly regular tetrahedron.
 
 ---
 
@@ -761,7 +782,7 @@ The `agent_notes/` directory contains planning and research documents:
 
 | File | Contents |
 |------|----------|
-| **AGENT_PLAN.md** | Phased implementation roadmap. Phases 1 (morphology + genome + ECS) and 3 (PBD) complete. Includes gap analysis, research questions, dependency decisions, and sub-phase breakdowns. |
+| **AGENT_PLAN.md** | Phased implementation roadmap. Phases 1 (morphology + genome + ECS), 1b (Eigen migration), and 3 (PBD) complete. Includes research questions, dependency decisions, and sub-phase breakdowns for remaining phases. |
 | **DEEPRESEARCH_MORPHOLOGY.md** | Academic deep-dive into Golem morphology: null genome initialization, continuous 3D embedding, implicit parsimony pressure, neuron role mutability vs. NEAT, actuator kinematics, XPBD compliance mapping, material properties, anti-bloat mechanisms, CPU PBD performance limits. |
 | **DEEPRESEARCH_STARTER.md** | Full architectural design specification. Covers: artificial life theory, genetic algorithm math, Baldwin effect, DOD/ECS principles, PBD physics, island-model MPI evolution, rendering, Dear ImGui debugger. |
 
@@ -776,4 +797,4 @@ The `agent_notes/` directory contains planning and research documents:
 
 ---
 
-*End of architecture document. This reflects the state of the repository as of the analysis date.*
+*End of architecture document. This reflects the state of the repository after Phase 1b (Eigen migration) completion.*

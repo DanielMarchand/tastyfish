@@ -1,6 +1,7 @@
 #include <tastyfish/pbd.h>
 #include <cmath>
 #include <algorithm>
+#include <Eigen/Core>
 
 namespace tastyfish {
 
@@ -33,15 +34,9 @@ void pbd_apply_gravity(SimState& state, float gravity_y) {
 // =========================================================================
 
 void pbd_damp_velocities(SimState& state, float damping) {
-    const size_t n = state.vertices.size();
-    auto& vx = state.vertices.vel_x;
-    auto& vy = state.vertices.vel_y;
-    auto& vz = state.vertices.vel_z;
-    for (size_t i = 0; i < n; ++i) {
-        vx[i] *= damping;
-        vy[i] *= damping;
-        vz[i] *= damping;
-    }
+    state.vertices.vel_x_map() *= damping;
+    state.vertices.vel_y_map() *= damping;
+    state.vertices.vel_z_map() *= damping;
 }
 
 // =========================================================================
@@ -49,21 +44,9 @@ void pbd_damp_velocities(SimState& state, float damping) {
 // =========================================================================
 
 void pbd_predict_positions(SimState& state, float dt) {
-    const size_t n = state.vertices.size();
-    auto& px = state.vertices.pos_x;
-    auto& py = state.vertices.pos_y;
-    auto& pz = state.vertices.pos_z;
-    auto& vx = state.vertices.vel_x;
-    auto& vy = state.vertices.vel_y;
-    auto& vz = state.vertices.vel_z;
-    auto& qx = state.vertices.pred_x;
-    auto& qy = state.vertices.pred_y;
-    auto& qz = state.vertices.pred_z;
-    for (size_t i = 0; i < n; ++i) {
-        qx[i] = px[i] + vx[i] * dt;
-        qy[i] = py[i] + vy[i] * dt;
-        qz[i] = pz[i] + vz[i] * dt;
-    }
+    state.vertices.pred_x_map() = state.vertices.pos_x_map() + state.vertices.vel_x_map() * dt;
+    state.vertices.pred_y_map() = state.vertices.pos_y_map() + state.vertices.vel_y_map() * dt;
+    state.vertices.pred_z_map() = state.vertices.pos_z_map() + state.vertices.vel_z_map() * dt;
 }
 
 // =========================================================================
@@ -142,21 +125,9 @@ void pbd_solve_constraints_once(SimState& state) {
 void pbd_update_velocities(SimState& state, float dt) {
     if (dt < 1e-12f) return;
     const float inv_dt = 1.0f / dt;
-    const size_t n = state.vertices.size();
-    auto& px = state.vertices.pos_x;
-    auto& py = state.vertices.pos_y;
-    auto& pz = state.vertices.pos_z;
-    auto& vx = state.vertices.vel_x;
-    auto& vy = state.vertices.vel_y;
-    auto& vz = state.vertices.vel_z;
-    auto& qx = state.vertices.pred_x;
-    auto& qy = state.vertices.pred_y;
-    auto& qz = state.vertices.pred_z;
-    for (size_t i = 0; i < n; ++i) {
-        vx[i] = (qx[i] - px[i]) * inv_dt;
-        vy[i] = (qy[i] - py[i]) * inv_dt;
-        vz[i] = (qz[i] - pz[i]) * inv_dt;
-    }
+    state.vertices.vel_x_map() = (state.vertices.pred_x_map() - state.vertices.pos_x_map()) * inv_dt;
+    state.vertices.vel_y_map() = (state.vertices.pred_y_map() - state.vertices.pos_y_map()) * inv_dt;
+    state.vertices.vel_z_map() = (state.vertices.pred_z_map() - state.vertices.pos_z_map()) * inv_dt;
 }
 
 // =========================================================================
@@ -164,18 +135,9 @@ void pbd_update_velocities(SimState& state, float dt) {
 // =========================================================================
 
 void pbd_finalize_positions(SimState& state) {
-    const size_t n = state.vertices.size();
-    auto& px = state.vertices.pos_x;
-    auto& py = state.vertices.pos_y;
-    auto& pz = state.vertices.pos_z;
-    auto& qx = state.vertices.pred_x;
-    auto& qy = state.vertices.pred_y;
-    auto& qz = state.vertices.pred_z;
-    for (size_t i = 0; i < n; ++i) {
-        px[i] = qx[i];
-        py[i] = qy[i];
-        pz[i] = qz[i];
-    }
+    state.vertices.pos_x_map() = state.vertices.pred_x_map();
+    state.vertices.pos_y_map() = state.vertices.pred_y_map();
+    state.vertices.pos_z_map() = state.vertices.pred_z_map();
 }
 
 // =========================================================================

@@ -9,41 +9,41 @@ using namespace tastyfish;
 // =========================================================================
 
 TEST(Vec3Test, Arithmetic) {
-    Vec3 a{1, 2, 3};
-    Vec3 b{4, 5, 6};
+    Vec3 a(1, 2, 3);
+    Vec3 b(4, 5, 6);
     auto c = a + b;
-    EXPECT_FLOAT_EQ(c.x, 5.0f);
-    EXPECT_FLOAT_EQ(c.y, 7.0f);
-    EXPECT_FLOAT_EQ(c.z, 9.0f);
+    EXPECT_FLOAT_EQ(c.x(), 5.0f);
+    EXPECT_FLOAT_EQ(c.y(), 7.0f);
+    EXPECT_FLOAT_EQ(c.z(), 9.0f);
 
     auto d = b - a;
-    EXPECT_FLOAT_EQ(d.x, 3.0f);
+    EXPECT_FLOAT_EQ(d.x(), 3.0f);
 
     auto e = a * 2.0f;
-    EXPECT_FLOAT_EQ(e.x, 2.0f);
-    EXPECT_FLOAT_EQ(e.z, 6.0f);
+    EXPECT_FLOAT_EQ(e.x(), 2.0f);
+    EXPECT_FLOAT_EQ(e.z(), 6.0f);
 }
 
 TEST(Vec3Test, LengthAndNormalize) {
-    Vec3 v{3, 4, 0};
-    EXPECT_FLOAT_EQ(v.length(), 5.0f);
-    EXPECT_FLOAT_EQ(v.length_sq(), 25.0f);
+    Vec3 v(3, 4, 0);
+    EXPECT_FLOAT_EQ(v.norm(), 5.0f);
+    EXPECT_FLOAT_EQ(v.squaredNorm(), 25.0f);
 
     auto n = v.normalized();
-    EXPECT_NEAR(n.length(), 1.0f, 1e-6f);
-    EXPECT_FLOAT_EQ(n.x, 0.6f);
-    EXPECT_FLOAT_EQ(n.y, 0.8f);
+    EXPECT_NEAR(n.norm(), 1.0f, 1e-6f);
+    EXPECT_FLOAT_EQ(n.x(), 0.6f);
+    EXPECT_FLOAT_EQ(n.y(), 0.8f);
 }
 
 TEST(Vec3Test, ZeroNormalize) {
-    Vec3 zero{0, 0, 0};
-    auto n = zero.normalized();
-    EXPECT_FLOAT_EQ(n.length(), 0.0f);
+    Vec3 zero = Vec3::Zero();
+    auto n = safe_normalized(zero);
+    EXPECT_FLOAT_EQ(n.norm(), 0.0f);
 }
 
 TEST(Vec3Test, Distance) {
-    Vec3 a{0, 0, 0};
-    Vec3 b{3, 4, 0};
+    Vec3 a = Vec3::Zero();
+    Vec3 b(3, 4, 0);
     EXPECT_FLOAT_EQ(distance(a, b), 5.0f);
 }
 
@@ -78,12 +78,12 @@ TEST(GenomeTest, TetrahedronCenterOfMass) {
     // All masses equal → CoM is average of positions
     float avg_x = 0, avg_y = 0, avg_z = 0;
     for (const auto& v : g.vertices) {
-        avg_x += v.pos.x; avg_y += v.pos.y; avg_z += v.pos.z;
+        avg_x += v.pos.x(); avg_y += v.pos.y(); avg_z += v.pos.z();
     }
     avg_x /= 4; avg_y /= 4; avg_z /= 4;
-    EXPECT_NEAR(com.x, avg_x, 1e-5f);
-    EXPECT_NEAR(com.y, avg_y, 1e-5f);
-    EXPECT_NEAR(com.z, avg_z, 1e-5f);
+    EXPECT_NEAR(com.x(), avg_x, 1e-5f);
+    EXPECT_NEAR(com.y(), avg_y, 1e-5f);
+    EXPECT_NEAR(com.z(), avg_z, 1e-5f);
 }
 
 // =========================================================================
@@ -108,7 +108,7 @@ TEST(GenomeTest, RandomGenomeDeterministic) {
     EXPECT_EQ(g1.neurons.size(), g2.neurons.size());
     EXPECT_EQ(g1.synapses.size(), g2.synapses.size());
     for (size_t i = 0; i < g1.vertices.size(); ++i) {
-        EXPECT_FLOAT_EQ(g1.vertices[i].pos.x, g2.vertices[i].pos.x);
+        EXPECT_FLOAT_EQ(g1.vertices[i].pos.x(), g2.vertices[i].pos.x());
     }
 }
 
@@ -118,7 +118,7 @@ TEST(GenomeTest, DifferentIdsProduceDifferentGenomes) {
     // Very unlikely to be identical — just check vertex count or positions differ
     bool any_diff = (g1.vertices.size() != g2.vertices.size());
     if (!any_diff && !g1.vertices.empty()) {
-        any_diff = (g1.vertices[0].pos.x != g2.vertices[0].pos.x);
+        any_diff = (g1.vertices[0].pos.x() != g2.vertices[0].pos.x());
     }
     EXPECT_TRUE(any_diff);
 }
@@ -144,34 +144,34 @@ TEST(GenomeTest, EmptyGenomeInvalid) {
 
 TEST(GenomeTest, SingleVertexInvalid) {
     Genome g;
-    g.vertices.push_back({0, {0, 0, 0}, 1.0f});
+    g.vertices.push_back({0, Vec3(0, 0, 0), 1.0f});
     EXPECT_FALSE(g.is_valid());  // need at least 2 vertices + 1 bar
 }
 
 TEST(GenomeTest, BarReferencingInvalidVertex) {
     Genome g;
-    g.vertices = {{0, {0,0,0}, 1}, {1, {1,0,0}, 1}};
+    g.vertices = {{0, Vec3(0,0,0), 1}, {1, Vec3(1,0,0), 1}};
     g.bars = {{0, 0, 99, 1.0f, 1.0f, false, 0, 0.3f}};  // v1=99 invalid
     EXPECT_FALSE(g.is_valid());
 }
 
 TEST(GenomeTest, SelfLoopBarInvalid) {
     Genome g;
-    g.vertices = {{0, {0,0,0}, 1}, {1, {1,0,0}, 1}};
+    g.vertices = {{0, Vec3(0,0,0), 1}, {1, Vec3(1,0,0), 1}};
     g.bars = {{0, 0, 0, 1.0f, 1.0f, false, 0, 0.3f}};  // v0==v1
     EXPECT_FALSE(g.is_valid());
 }
 
 TEST(GenomeTest, ZeroRestLengthInvalid) {
     Genome g;
-    g.vertices = {{0, {0,0,0}, 1}, {1, {1,0,0}, 1}};
+    g.vertices = {{0, Vec3(0,0,0), 1}, {1, Vec3(1,0,0), 1}};
     g.bars = {{0, 0, 1, 0.0f, 1.0f, false, 0, 0.3f}};  // rest_length=0
     EXPECT_FALSE(g.is_valid());
 }
 
 TEST(GenomeTest, ActuatorBadNeuronIdx) {
     Genome g;
-    g.vertices = {{0, {0,0,0}, 1}, {1, {1,0,0}, 1}};
+    g.vertices = {{0, Vec3(0,0,0), 1}, {1, Vec3(1,0,0), 1}};
     g.bars = {{0, 0, 1, 1.0f, 1.0f, true, 5, 0.3f}};  // neuron 5 doesn't exist
     g.neurons = {{0, 0, 1, 0, Neuron::Role::Motor}};
     EXPECT_FALSE(g.is_valid());
@@ -179,7 +179,7 @@ TEST(GenomeTest, ActuatorBadNeuronIdx) {
 
 TEST(GenomeTest, SynapseReferencingInvalidNeuron) {
     Genome g;
-    g.vertices = {{0, {0,0,0}, 1}, {1, {1,0,0}, 1}};
+    g.vertices = {{0, Vec3(0,0,0), 1}, {1, Vec3(1,0,0), 1}};
     g.bars = {{0, 0, 1, 1.0f, 1.0f, false, 0, 0.3f}};
     g.neurons = {{0, 0, 1, 0, Neuron::Role::Hidden}};
     g.synapses = {{0, 99, 1.0f}};  // neuron 99 doesn't exist
@@ -188,7 +188,7 @@ TEST(GenomeTest, SynapseReferencingInvalidNeuron) {
 
 TEST(GenomeTest, NegativeTauInvalid) {
     Genome g;
-    g.vertices = {{0, {0,0,0}, 1}, {1, {1,0,0}, 1}};
+    g.vertices = {{0, Vec3(0,0,0), 1}, {1, Vec3(1,0,0), 1}};
     g.bars = {{0, 0, 1, 1.0f, 1.0f, false, 0, 0.3f}};
     g.neurons = {{0, 0, -1.0f, 0, Neuron::Role::Hidden}};  // tau < 0
     EXPECT_FALSE(g.is_valid());
@@ -214,9 +214,9 @@ TEST(GenomeSerializationTest, TetrahedronRoundTrip) {
 
     // Spot-check values
     for (size_t i = 0; i < original.vertices.size(); ++i) {
-        EXPECT_FLOAT_EQ(decoded.vertices[i].pos.x, original.vertices[i].pos.x);
-        EXPECT_FLOAT_EQ(decoded.vertices[i].pos.y, original.vertices[i].pos.y);
-        EXPECT_FLOAT_EQ(decoded.vertices[i].pos.z, original.vertices[i].pos.z);
+        EXPECT_FLOAT_EQ(decoded.vertices[i].pos.x(), original.vertices[i].pos.x());
+        EXPECT_FLOAT_EQ(decoded.vertices[i].pos.y(), original.vertices[i].pos.y());
+        EXPECT_FLOAT_EQ(decoded.vertices[i].pos.z(), original.vertices[i].pos.z());
         EXPECT_FLOAT_EQ(decoded.vertices[i].mass, original.vertices[i].mass);
     }
 

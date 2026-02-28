@@ -15,8 +15,8 @@ static SimState make_two_vertex_bar(float y0, float y1, float rest_length,
                                      float stiffness = 1.0f, float mass = 1.0f) {
     Genome g;
     g.id = 1;
-    g.vertices.push_back({0, {0.0f, y0, 0.0f}, mass});
-    g.vertices.push_back({1, {0.0f, y1, 0.0f}, mass});
+    g.vertices.push_back({0, Vec3(0.0f, y0, 0.0f), mass});
+    g.vertices.push_back({1, Vec3(0.0f, y1, 0.0f), mass});
     g.bars.push_back({0, 0, 1, rest_length, stiffness, false, 0, 0.0f});
     // Need at least one neuron to be valid, but this test doesn't use them
     g.neurons.push_back({0, 0.0f, 1.0f, 0.0f, Neuron::Role::Hidden});
@@ -110,8 +110,8 @@ TEST(PBD, ConstraintProjectionMaintainsRestLength) {
     // Place two vertices too far apart, with rest_length = 1.0
     Genome g;
     g.id = 1;
-    g.vertices.push_back({0, {0.0f, 0.0f, 0.0f}, 1.0f});
-    g.vertices.push_back({1, {2.0f, 0.0f, 0.0f}, 1.0f});
+    g.vertices.push_back({0, Vec3(0.0f, 0.0f, 0.0f), 1.0f});
+    g.vertices.push_back({1, Vec3(2.0f, 0.0f, 0.0f), 1.0f});
     g.bars.push_back({0, 0, 1, 1.0f, 1.0f, false, 0, 0.0f});
     g.neurons.push_back({0, 0.0f, 1.0f, 0.0f, Neuron::Role::Hidden});
 
@@ -143,8 +143,8 @@ TEST(PBD, ConstraintProjectionPinnedVertex) {
     // One pinned vertex, one free — bar at rest length 1.0, actual distance 2.0
     Genome g;
     g.id = 1;
-    g.vertices.push_back({0, {0.0f, 0.0f, 0.0f}, 0.0f}); // pinned (mass 0)
-    g.vertices.push_back({1, {2.0f, 0.0f, 0.0f}, 1.0f});
+    g.vertices.push_back({0, Vec3(0.0f, 0.0f, 0.0f), 0.0f}); // pinned (mass 0)
+    g.vertices.push_back({1, Vec3(2.0f, 0.0f, 0.0f), 1.0f});
     g.bars.push_back({0, 0, 1, 1.0f, 1.0f, false, 0, 0.0f});
     g.neurons.push_back({0, 0.0f, 1.0f, 0.0f, Neuron::Role::Hidden});
 
@@ -245,8 +245,8 @@ TEST(PBD, SingleBarFreefall) {
     // A horizontal bar at height 5, free to fall under gravity.
     Genome g;
     g.id = 1;
-    g.vertices.push_back({0, {-0.5f, 5.0f, 0.0f}, 1.0f});
-    g.vertices.push_back({1, { 0.5f, 5.0f, 0.0f}, 1.0f});
+    g.vertices.push_back({0, Vec3(-0.5f, 5.0f, 0.0f), 1.0f});
+    g.vertices.push_back({1, Vec3( 0.5f, 5.0f, 0.0f), 1.0f});
     g.bars.push_back({0, 0, 1, 1.0f, 1.0f, false, 0, 0.0f});
     g.neurons.push_back({0, 0.0f, 1.0f, 0.0f, Neuron::Role::Hidden});
 
@@ -275,9 +275,9 @@ TEST(PBD, TriangleTrussSettlesOnGround) {
     // Equilateral triangle at height 3
     Genome g;
     g.id = 1;
-    g.vertices.push_back({0, {0.0f, 3.0f, 0.0f}, 1.0f});
-    g.vertices.push_back({1, {1.0f, 3.0f, 0.0f}, 1.0f});
-    g.vertices.push_back({2, {0.5f, 3.0f + 0.866f, 0.0f}, 1.0f});
+    g.vertices.push_back({0, Vec3(0.0f, 3.0f, 0.0f), 1.0f});
+    g.vertices.push_back({1, Vec3(1.0f, 3.0f, 0.0f), 1.0f});
+    g.vertices.push_back({2, Vec3(0.5f, 3.0f + 0.866f, 0.0f), 1.0f});
     float side = 1.0f;
     g.bars.push_back({0, 0, 1, side, 1.0f, false, 0, 0.0f});
     g.bars.push_back({1, 1, 2, side, 1.0f, false, 0, 0.0f});
@@ -314,7 +314,7 @@ TEST(PBD, TetrahedronDropAndSettle) {
     auto g = make_tetrahedron_genome(1);
     // Lift it up
     for (auto& v : g.vertices) {
-        v.pos.y += 3.0f;
+        v.pos.y() += 3.0f;
     }
 
     SimState state;
@@ -375,8 +375,8 @@ TEST(PBD, EnergyBounded) {
 TEST(PBD, ActuatorModulatesRestLength) {
     Genome g;
     g.id = 1;
-    g.vertices.push_back({0, {0.0f, 1.0f, 0.0f}, 1.0f});
-    g.vertices.push_back({1, {1.0f, 1.0f, 0.0f}, 1.0f});
+    g.vertices.push_back({0, Vec3(0.0f, 1.0f, 0.0f), 1.0f});
+    g.vertices.push_back({1, Vec3(1.0f, 1.0f, 0.0f), 1.0f});
     // Motor neuron
     g.neurons.push_back({0, 0.0f, 1.0f, 0.0f, Neuron::Role::Motor});
     // Actuator bar driven by neuron 0
@@ -409,8 +409,8 @@ TEST(PBD, ActuatorBarOscillatesWithNeuralOutput) {
     // A bar driven by an actuator with a simple oscillating neuron
     Genome g;
     g.id = 1;
-    g.vertices.push_back({0, {0.0f, 0.5f, 0.0f}, 0.0f}); // pinned
-    g.vertices.push_back({1, {1.0f, 0.5f, 0.0f}, 1.0f});
+    g.vertices.push_back({0, Vec3(0.0f, 0.5f, 0.0f), 0.0f}); // pinned
+    g.vertices.push_back({1, Vec3(1.0f, 0.5f, 0.0f), 1.0f});
     g.neurons.push_back({0, 0.0f, 0.5f, 0.0f, Neuron::Role::Motor});
     g.neurons.push_back({1, 0.0f, 0.5f, 0.0f, Neuron::Role::Sensor});
     // Self-excitatory synapse to create oscillation
@@ -448,8 +448,8 @@ TEST(PBD, CTRNNDecayToZeroWithoutInput) {
     // A single neuron with no synapses and no input should decay to 0
     Genome g;
     g.id = 1;
-    g.vertices.push_back({0, {0.0f, 0.0f, 0.0f}, 1.0f});
-    g.vertices.push_back({1, {1.0f, 0.0f, 0.0f}, 1.0f});
+    g.vertices.push_back({0, Vec3(0.0f, 0.0f, 0.0f), 1.0f});
+    g.vertices.push_back({1, Vec3(1.0f, 0.0f, 0.0f), 1.0f});
     g.bars.push_back({0, 0, 1, 1.0f, 1.0f, false, 0, 0.0f});
     g.neurons.push_back({0, 0.0f, 1.0f, 5.0f, Neuron::Role::Hidden}); // high initial state
 
@@ -469,8 +469,8 @@ TEST(PBD, CTRNNDecayToZeroWithoutInput) {
 TEST(PBD, CTRNNOutputIsSigmoid) {
     Genome g;
     g.id = 1;
-    g.vertices.push_back({0, {0.0f, 0.0f, 0.0f}, 1.0f});
-    g.vertices.push_back({1, {1.0f, 0.0f, 0.0f}, 1.0f});
+    g.vertices.push_back({0, Vec3(0.0f, 0.0f, 0.0f), 1.0f});
+    g.vertices.push_back({1, Vec3(1.0f, 0.0f, 0.0f), 1.0f});
     g.bars.push_back({0, 0, 1, 1.0f, 1.0f, false, 0, 0.0f});
     g.neurons.push_back({0, 0.0f, 1.0f, 0.0f, Neuron::Role::Hidden});
 
@@ -488,8 +488,8 @@ TEST(PBD, CTRNNSynapticDriving) {
     // Two neurons: n0 drives n1 with positive weight
     Genome g;
     g.id = 1;
-    g.vertices.push_back({0, {0.0f, 0.0f, 0.0f}, 1.0f});
-    g.vertices.push_back({1, {1.0f, 0.0f, 0.0f}, 1.0f});
+    g.vertices.push_back({0, Vec3(0.0f, 0.0f, 0.0f), 1.0f});
+    g.vertices.push_back({1, Vec3(1.0f, 0.0f, 0.0f), 1.0f});
     g.bars.push_back({0, 0, 1, 1.0f, 1.0f, false, 0, 0.0f});
     g.neurons.push_back({0, 0.0f, 1.0f, 3.0f, Neuron::Role::Hidden}); // high state
     g.neurons.push_back({1, 0.0f, 1.0f, 0.0f, Neuron::Role::Hidden}); // zero state
@@ -519,11 +519,11 @@ TEST(PBD, TwoOrganismsIndependent) {
     Genome g2 = make_tetrahedron_genome(2);
     // Move g2 far away in X
     for (auto& v : g2.vertices) {
-        v.pos.x += 100.0f;
+        v.pos.x() += 100.0f;
     }
     // Lift both
-    for (auto& v : g1.vertices) v.pos.y += 3.0f;
-    for (auto& v : g2.vertices) v.pos.y += 3.0f;
+    for (auto& v : g1.vertices) v.pos.y() += 3.0f;
+    for (auto& v : g2.vertices) v.pos.y() += 3.0f;
 
     SimState state;
     state.dt = 1.0f / 60.0f;
@@ -540,11 +540,11 @@ TEST(PBD, TwoOrganismsIndependent) {
     Vec3 com1 = state.organism_com(0);
     Vec3 com2 = state.organism_com(1);
 
-    EXPECT_LT(com1.y, 3.0f);
-    EXPECT_LT(com2.y, 3.0f);
+    EXPECT_LT(com1.y(), 3.0f);
+    EXPECT_LT(com2.y(), 3.0f);
 
     // They should remain well separated
-    float x_sep = std::abs(com2.x - com1.x);
+    float x_sep = std::abs(com2.x() - com1.x());
     EXPECT_GT(x_sep, 90.0f) << "Organisms should not affect each other";
 }
 
@@ -556,7 +556,7 @@ TEST(PBD, StationaryObjectZeroFitness) {
     auto g = make_tetrahedron_genome(1);
     // Place on ground
     for (auto& v : g.vertices) {
-        v.pos.y = std::max(v.pos.y, 0.1f);
+        v.pos.y() = std::max(v.pos.y(), 0.1f);
     }
 
     SimState state;
@@ -655,8 +655,8 @@ TEST(PBD, CompressedBarExpandsToRestLength) {
     // Two vertices too close: distance 0.5, rest_length 1.0
     Genome g;
     g.id = 1;
-    g.vertices.push_back({0, {0.0f, 5.0f, 0.0f}, 1.0f});
-    g.vertices.push_back({1, {0.5f, 5.0f, 0.0f}, 1.0f});
+    g.vertices.push_back({0, Vec3(0.0f, 5.0f, 0.0f), 1.0f});
+    g.vertices.push_back({1, Vec3(0.5f, 5.0f, 0.0f), 1.0f});
     g.bars.push_back({0, 0, 1, 1.0f, 1.0f, false, 0, 0.0f});
     g.neurons.push_back({0, 0.0f, 1.0f, 0.0f, Neuron::Role::Hidden});
 

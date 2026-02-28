@@ -17,6 +17,7 @@
 #include <tastyfish/genome.h>
 #include <cstdint>
 #include <vector>
+#include <Eigen/Core>
 
 namespace tastyfish {
 
@@ -50,7 +51,7 @@ struct OrganismSlice {
     uint32_t actuator_count  = 0;
 
     // Fitness tracking
-    Vec3  initial_com = {};   ///< Center-of-mass at start of evaluation
+    Vec3  initial_com = Vec3::Zero();   ///< Center-of-mass at start of evaluation
     float fitness     = 0.0f;
 };
 
@@ -80,6 +81,22 @@ struct VertexArrays {
     std::vector<float> inv_mass;
 
     size_t size() const { return pos_x.size(); }
+
+    // Eigen::Map accessors for zero-copy bulk operations
+    Eigen::Map<Eigen::VectorXf> pos_x_map() { return {pos_x.data(), static_cast<Eigen::Index>(pos_x.size())}; }
+    Eigen::Map<Eigen::VectorXf> pos_y_map() { return {pos_y.data(), static_cast<Eigen::Index>(pos_y.size())}; }
+    Eigen::Map<Eigen::VectorXf> pos_z_map() { return {pos_z.data(), static_cast<Eigen::Index>(pos_z.size())}; }
+    Eigen::Map<Eigen::VectorXf> vel_x_map() { return {vel_x.data(), static_cast<Eigen::Index>(vel_x.size())}; }
+    Eigen::Map<Eigen::VectorXf> vel_y_map() { return {vel_y.data(), static_cast<Eigen::Index>(vel_y.size())}; }
+    Eigen::Map<Eigen::VectorXf> vel_z_map() { return {vel_z.data(), static_cast<Eigen::Index>(vel_z.size())}; }
+    Eigen::Map<Eigen::VectorXf> pred_x_map() { return {pred_x.data(), static_cast<Eigen::Index>(pred_x.size())}; }
+    Eigen::Map<Eigen::VectorXf> pred_y_map() { return {pred_y.data(), static_cast<Eigen::Index>(pred_y.size())}; }
+    Eigen::Map<Eigen::VectorXf> pred_z_map() { return {pred_z.data(), static_cast<Eigen::Index>(pred_z.size())}; }
+    Eigen::Map<Eigen::VectorXf> inv_mass_map() { return {inv_mass.data(), static_cast<Eigen::Index>(inv_mass.size())}; }
+    Eigen::Map<const Eigen::VectorXf> pos_x_map() const { return {pos_x.data(), static_cast<Eigen::Index>(pos_x.size())}; }
+    Eigen::Map<const Eigen::VectorXf> pos_y_map() const { return {pos_y.data(), static_cast<Eigen::Index>(pos_y.size())}; }
+    Eigen::Map<const Eigen::VectorXf> pos_z_map() const { return {pos_z.data(), static_cast<Eigen::Index>(pos_z.size())}; }
+    Eigen::Map<const Eigen::VectorXf> inv_mass_map() const { return {inv_mass.data(), static_cast<Eigen::Index>(inv_mass.size())}; }
 
     void reserve(size_t n) {
         pos_x.reserve(n); pos_y.reserve(n); pos_z.reserve(n);
@@ -133,6 +150,16 @@ struct NeuronArrays {
     std::vector<float>   output;    ///< σ(state + bias), computed each step
 
     size_t size() const { return state.size(); }
+
+    // Eigen::Map accessors for zero-copy bulk operations
+    Eigen::Map<Eigen::VectorXf> state_map() { return {state.data(), static_cast<Eigen::Index>(state.size())}; }
+    Eigen::Map<Eigen::VectorXf> bias_map()  { return {bias.data(), static_cast<Eigen::Index>(bias.size())}; }
+    Eigen::Map<Eigen::VectorXf> tau_map()   { return {tau.data(), static_cast<Eigen::Index>(tau.size())}; }
+    Eigen::Map<Eigen::VectorXf> input_map() { return {input.data(), static_cast<Eigen::Index>(input.size())}; }
+    Eigen::Map<Eigen::VectorXf> output_map(){ return {output.data(), static_cast<Eigen::Index>(output.size())}; }
+    Eigen::Map<const Eigen::VectorXf> state_map() const { return {state.data(), static_cast<Eigen::Index>(state.size())}; }
+    Eigen::Map<const Eigen::VectorXf> bias_map()  const { return {bias.data(), static_cast<Eigen::Index>(bias.size())}; }
+    Eigen::Map<const Eigen::VectorXf> output_map() const { return {output.data(), static_cast<Eigen::Index>(output.size())}; }
 
     void reserve(size_t n) {
         state.reserve(n); bias.reserve(n); tau.reserve(n);

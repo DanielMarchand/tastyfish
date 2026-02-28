@@ -26,9 +26,9 @@ TEST(SimStateTest, VertexDataDecodedCorrectly) {
 
     // Positions should match genome vertices
     for (size_t i = 0; i < genome.vertices.size(); ++i) {
-        EXPECT_FLOAT_EQ(sim.vertices.pos_x[i], genome.vertices[i].pos.x);
-        EXPECT_FLOAT_EQ(sim.vertices.pos_y[i], genome.vertices[i].pos.y);
-        EXPECT_FLOAT_EQ(sim.vertices.pos_z[i], genome.vertices[i].pos.z);
+        EXPECT_FLOAT_EQ(sim.vertices.pos_x[i], genome.vertices[i].pos.x());
+        EXPECT_FLOAT_EQ(sim.vertices.pos_y[i], genome.vertices[i].pos.y());
+        EXPECT_FLOAT_EQ(sim.vertices.pos_z[i], genome.vertices[i].pos.z());
     }
 
     // Velocities should be zero
@@ -247,9 +247,9 @@ TEST(SimStateTest, OrganismComMatchesGenome) {
     Vec3 sim_com = sim.organism_com(0);
     Vec3 genome_com = g.center_of_mass();
 
-    EXPECT_NEAR(sim_com.x, genome_com.x, 1e-5f);
-    EXPECT_NEAR(sim_com.y, genome_com.y, 1e-5f);
-    EXPECT_NEAR(sim_com.z, genome_com.z, 1e-5f);
+    EXPECT_NEAR(sim_com.x(), genome_com.x(), 1e-5f);
+    EXPECT_NEAR(sim_com.y(), genome_com.y(), 1e-5f);
+    EXPECT_NEAR(sim_com.z(), genome_com.z(), 1e-5f);
 }
 
 TEST(SimStateTest, ZeroDisplacementAtStart) {

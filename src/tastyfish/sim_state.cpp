@@ -17,15 +17,15 @@ size_t SimState::add_organism(const Genome& genome) {
     slice.vertex_count  = static_cast<uint32_t>(genome.vertices.size());
 
     for (const auto& v : genome.vertices) {
-        vertices.pos_x.push_back(v.pos.x);
-        vertices.pos_y.push_back(v.pos.y);
-        vertices.pos_z.push_back(v.pos.z);
+        vertices.pos_x.push_back(v.pos.x());
+        vertices.pos_y.push_back(v.pos.y());
+        vertices.pos_z.push_back(v.pos.z());
         vertices.vel_x.push_back(0.0f);
         vertices.vel_y.push_back(0.0f);
         vertices.vel_z.push_back(0.0f);
-        vertices.pred_x.push_back(v.pos.x);
-        vertices.pred_y.push_back(v.pos.y);
-        vertices.pred_z.push_back(v.pos.z);
+        vertices.pred_x.push_back(v.pos.x());
+        vertices.pred_y.push_back(v.pos.y());
+        vertices.pred_z.push_back(v.pos.z());
         vertices.inv_mass.push_back(v.mass > 0.0f ? 1.0f / v.mass : 0.0f);
     }
 
@@ -117,8 +117,8 @@ float SimState::organism_displacement(size_t org_idx) const {
     const auto& s = organisms[org_idx];
     Vec3 current = compute_com_range(s.vertex_offset, s.vertex_count);
     // XZ plane displacement (ground plane; Y is up)
-    float dx = current.x - s.initial_com.x;
-    float dz = current.z - s.initial_com.z;
+    float dx = current.x() - s.initial_com.x();
+    float dz = current.z() - s.initial_com.z();
     return std::sqrt(dx * dx + dz * dz);
 }
 
@@ -133,7 +133,7 @@ void SimState::compute_all_fitness() {
 // =========================================================================
 
 Vec3 SimState::compute_com_range(uint32_t offset, uint32_t count) const {
-    if (count == 0) return {};
+    if (count == 0) return Vec3::Zero();
     float total_mass = 0.0f;
     float cx = 0.0f, cy = 0.0f, cz = 0.0f;
     for (uint32_t i = offset; i < offset + count; ++i) {
@@ -148,7 +148,7 @@ Vec3 SimState::compute_com_range(uint32_t offset, uint32_t count) const {
         cy /= total_mass;
         cz /= total_mass;
     }
-    return {cx, cy, cz};
+    return Vec3(cx, cy, cz);
 }
 
 } // namespace tastyfish

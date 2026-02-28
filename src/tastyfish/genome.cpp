@@ -55,20 +55,16 @@ bool Genome::is_valid() const {
 }
 
 Vec3 Genome::center_of_mass() const {
-    if (vertices.empty()) return {};
+    if (vertices.empty()) return Vec3::Zero();
     float total_mass = 0.0f;
-    Vec3 com{};
+    Vec3 com = Vec3::Zero();
     for (const auto& v : vertices) {
         float m = (v.mass > 0.0f) ? v.mass : 1.0f;
-        com.x += v.pos.x * m;
-        com.y += v.pos.y * m;
-        com.z += v.pos.z * m;
+        com += v.pos * m;
         total_mass += m;
     }
     if (total_mass > 0.0f) {
-        com.x /= total_mass;
-        com.y /= total_mass;
-        com.z /= total_mass;
+        com /= total_mass;
     }
     return com;
 }
@@ -91,7 +87,7 @@ Genome make_random_genome(uint64_t id, const GenomeSeedConfig& cfg) {
     for (int i = 0; i < nv; ++i) {
         Vertex v;
         v.id   = static_cast<uint32_t>(i);
-        v.pos  = {pos_dist(rng), height_dist(rng), pos_dist(rng)};  // y-up
+        v.pos  = Vec3(pos_dist(rng), height_dist(rng), pos_dist(rng));  // y-up
         v.mass = 1.0f;
         g.vertices.push_back(v);
     }
@@ -223,10 +219,10 @@ Genome make_tetrahedron_genome(uint64_t id) {
     const float t = s / std::sqrt(2.0f);
 
     g.vertices = {
-        {0, { s, 0.0f, -t}, 1.0f},
-        {1, {-s, 0.0f, -t}, 1.0f},
-        {2, {0.0f, 0.0f, 2.0f * t - t}, 1.0f},  // simplified
-        {3, {0.0f,    h, 0.0f}, 1.0f},            // apex
+        {0, Vec3( s, 0.0f, -t), 1.0f},
+        {1, Vec3(-s, 0.0f, -t), 1.0f},
+        {2, Vec3(0.0f, 0.0f, 2.0f * t - t), 1.0f},  // simplified
+        {3, Vec3(0.0f,    h, 0.0f), 1.0f},            // apex
     };
 
     // 6 edges of a tetrahedron
@@ -322,9 +318,9 @@ std::vector<uint8_t> serialize(const Genome& g) {
     // Vertices
     for (const auto& v : g.vertices) {
         push_val(buf, v.id);
-        push_val(buf, v.pos.x);
-        push_val(buf, v.pos.y);
-        push_val(buf, v.pos.z);
+        push_val(buf, v.pos.x());
+        push_val(buf, v.pos.y());
+        push_val(buf, v.pos.z());
         push_val(buf, v.mass);
     }
 
@@ -386,9 +382,11 @@ bool deserialize(const uint8_t* data, size_t len, Genome& out) {
     for (uint32_t i = 0; i < nv; ++i) {
         auto& v = out.vertices[i];
         if (!read_val(ptr, remaining, v.id)) return false;
-        if (!read_val(ptr, remaining, v.pos.x)) return false;
-        if (!read_val(ptr, remaining, v.pos.y)) return false;
-        if (!read_val(ptr, remaining, v.pos.z)) return false;
+        float px, py, pz;
+        if (!read_val(ptr, remaining, px)) return false;
+        if (!read_val(ptr, remaining, py)) return false;
+        if (!read_val(ptr, remaining, pz)) return false;
+        v.pos = Vec3(px, py, pz);
         if (!read_val(ptr, remaining, v.mass)) return false;
     }
 
