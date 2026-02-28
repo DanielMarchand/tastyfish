@@ -1,0 +1,80 @@
+Taken from : https://boristane.com/blog/how-i-use-claude-code/
+
+When the plan is ready, I issue the implementation command. I’ve refined this into a standard prompt I reuse across sessions:
+
+implement it all. when you’re done with a task or phase, mark it as completed in the plan document. do not stop until all tasks and phases are completed. do not add unnecessary comments or jsdocs, do not use any or unknown types. continuously run typecheck to make sure you’re not introducing new issues.
+
+This single prompt encodes everything that matters:
+
+“implement it all”: do everything in the plan, don’t cherry-pick
+“mark it as completed in the plan document”: the plan is the source of truth for progress
+“do not stop until all tasks and phases are completed”: don’t pause for confirmation mid-flow
+“do not add unnecessary comments or jsdocs”: keep the code clean
+“do not use any or unknown types”: maintain strict typing
+“continuously run typecheck”: catch problems early, not at the end
+I use this exact phrasing (with minor variations) in virtually every implementation session. By the time I say “implement it all,” every decision has been made and validated. The implementation becomes mechanical, not creative. This is deliberate. I want implementation to be boring. The creative work happened in the annotation cycles. Once the plan is right, execution should be straightforward.
+
+Without the planning phase, what typically happens is Claude makes a reasonable-but-wrong assumption early on, builds on top of it for 15 minutes, and then I have to unwind a chain of changes. The “don’t implement yet” guard eliminates this entirely.
+
+Feedback During Implementation
+Once Claude is executing the plan, my role shifts from architect to supervisor. My prompts become dramatically shorter.
+
+
+Where a planning note might be a paragraph, an implementation correction is often a single sentence:
+
+“You didn’t implement the deduplicateByTitle function.”
+“You built the settings page in the main app when it should be in the admin app, move it.”
+Claude has the full context of the plan and the ongoing session, so terse corrections are enough.
+
+Frontend work is the most iterative part. I test in the browser and fire off rapid corrections:
+
+“wider”
+“still cropped”
+“there’s a 2px gap”
+For visual issues, I sometimes attach screenshots. A screenshot of a misaligned table communicates the problem faster than describing it.
+
+I also reference existing code constantly:
+
+“this table should look exactly like the users table, same header, same pagination, same row density.”
+This is far more precise than describing a design from scratch. Most features in a mature codebase are variations on existing patterns. A new settings page should look like the existing settings pages. Pointing to the reference communicates all the implicit requirements without spelling them out. Claude would typically read the reference file(s) before making the correction.
+
+When something goes in a wrong direction, I don’t try to patch it. I revert and re-scope by discarding the git changes:
+
+“I reverted everything. Now all I want is to make the list view more minimal — nothing else.”
+Narrowing scope after a revert almost always produces better results than trying to incrementally fix a bad approach.
+
+Staying in the Driver’s Seat
+Even though I delegate execution to Claude, I never give it total autonomy over what gets built. I do the vast majority of the active steering in the plan.md documents.
+
+This matters because Claude will sometimes propose solutions that are technically correct but wrong for the project. Maybe the approach is over-engineered, or it changes a public API signature that other parts of the system depend on, or it picks a more complex option when a simpler one would do. I have context about the broader system, the product direction, and the engineering culture that Claude doesn’t.
+
+Claude proposes changes
+
+I evaluate each item
+
+Accept as-is
+
+Modify approach
+
+Skip / remove
+
+Override technical choice
+
+Refined implementation scope
+
+Cherry-picking from proposals: When Claude identifies multiple issues, I go through them one by one: “for the first one, just use Promise.all, don’t make it overly complicated; for the third one, extract it into a separate function for readability; ignore the fourth and fifth ones, they’re not worth the complexity.” I’m making item-level decisions based on my knowledge of what matters right now.
+
+Trimming scope: When the plan includes nice-to-haves, I actively cut them. “remove the download feature from the plan, I don’t want to implement this now.” This prevents scope creep.
+
+Protecting existing interfaces: I set hard constraints when I know something shouldn’t change: “the signatures of these three functions should not change, the caller should adapt, not the library.”
+
+Overriding technical choices: Sometimes I have a specific preference Claude wouldn’t know about: “use this model instead of that one” or “use this library’s built-in method instead of writing a custom one.” Fast, direct overrides.
+
+Claude handles the mechanical execution, while I make the judgement calls. The plan captures the big decisions upfront, and selective guidance handles the smaller ones that emerge during implementation.
+
+Single Long Sessions
+I run research, planning, and implementation in a single long session rather than splitting them across separate sessions. A single session might start with deep-reading a folder, go through three rounds of plan annotation, then run the full implementation, all in one continuous conversation.
+
+I am not seeing the performance degradation everyone talks about after 50% context window. Actually, by the time I say “implement it all,” Claude has spent the entire session building understanding: reading files during research, refining its mental model during annotation cycles, absorbing my domain knowledge corrections.
+
+When the context window fills up, Claude’s auto-compaction maintains enough context to keep going. And the plan document, the persistent artifact, survives compaction in full fidelity. I can point Claude to it at any point in time.

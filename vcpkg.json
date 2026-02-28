@@ -1,0 +1,12 @@
+{
+  "name": "tastyfish",
+  "version": "0.1.0",
+  "dependencies": [
+    "eigen3",
+    "cereal",
+    "spdlog",
+    "sqlite3",
+    "hdf5",
+    "gtest"
+  ]
+}

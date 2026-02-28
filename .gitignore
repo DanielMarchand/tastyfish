@@ -1,0 +1,32 @@
+# Build artifacts
+build/
+cmake-build-*/
+*.o
+*.a
+*.so
+*.dylib
+
+# LibTorch (downloaded, not checked in)
+libtorch/
+libtorch-cpu/
+libtorch-cuda/
+libtorch-cuda.zip
+
+# vcpkg (cloned locally, not checked in)
+vcpkg/
+
+# IDE / editor
+.cache/
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# CMake
+compile_commands.json
+CMakeUserPresets.json
+
+# OS
+.DS_Store
+Thumbs.db
