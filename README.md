@@ -1,95 +1,94 @@
 # tastyfish
 
-C++ evolutionary robotics library inspired by the Golem Project
-(Lipson & Pollack, Nature 2000). Co-evolves 3D bar-and-node morphology and
-CTRNN neural controllers, evaluated via Position Based Dynamics (PBD) physics
-simulation. Optional MPI island-model evolution and Polyscope 3-D visualization.
+**tastyfish** is a C++ evolutionary robotics project that automatically designs
+virtual creatures from scratch — no human engineering required.
 
-## Dependencies
+Inspired by the landmark
+[Golem Project](https://doi.org/10.1038/35023115) (Lipson & Pollack, *Nature*
+2000), tastyfish co-evolves both the **body** (3-D bar-and-node truss
+structures) and the **brain** (continuous-time recurrent neural networks) of
+virtual organisms. A population of creatures is dropped into a physics
+simulation, and natural selection rewards those that travel the farthest. Over
+many generations the algorithm discovers novel morphologies and gaits entirely
+on its own.
 
-Most dependencies are managed automatically via **vcpkg** (manifest mode).
-Polyscope is fetched at configure time via CMake FetchContent.
+## How it works
 
-### vcpkg-managed (installed automatically on first build)
+1. **Genomes** encode a variable-length blueprint: vertices, structural bars,
+   neurons, synapses, and actuators.
+2. Each genome is decoded into a physics-ready runtime state and simulated with
+   a **Position Based Dynamics (PBD)** solver — gravity, ground contact, and
+   friction included.
+3. Neurons form a **CTRNN** (Continuous-Time Recurrent Neural Network) that
+   reads proprioceptive sensors and drives actuator bars, producing locomotion.
+4. Creatures are ranked by how far they walk; the best are selected, mutated,
+   and bred into the next generation.
+5. Optional **MPI island-model** evolution distributes the population across
+   multiple processes for faster exploration.
+6. A built-in **Polyscope** 3-D viewer lets you watch creatures move in
+   real time.
 
-| Dependency | Version | Purpose |
-|------------|---------|---------|
-| **Eigen 3** | 5.0 | Linear algebra — vectors, matrices, sparse CTRNN |
-| **cereal** | 1.3 | Binary serialization / MPI genome transport |
-| **spdlog** | 1.17 | Structured async logging |
-| **SQLite 3** | 3.51 | Relational telemetry DB (fitness, lineage) |
-| **HDF5** | 2.0 | Bulk kinematics / neural state dumps |
-| **Google Test** | 1.17 | Unit tests |
+## Requirements
 
-### FetchContent (downloaded at configure time)
+| Requirement | Notes |
+|-------------|-------|
+| **Linux** (Ubuntu 22.04+ recommended) | Other distros should work with equivalent packages |
+| **GCC 11+** (or any C++17 compiler) | |
+| **CMake 3.18+** | |
+| **Git** | For cloning vcpkg |
 
-| Dependency | Version | Purpose |
-|------------|---------|---------|
-| **Polyscope** | 2.3.0 | 3-D visualization + Dear ImGui debug panels |
-
-### System
-
-| Dependency | Purpose | Required? |
-|------------|---------|-----------||
-| **OpenMPI / MPICH** | Distributed island-model evolution | Optional (`-DTF_USE_MPI=ON`) |
-| **CUDA toolkit** | GPU acceleration | Optional (`-DTF_USE_CUDA=ON`) |
-
-### System packages needed for build
+### System packages (Ubuntu / Debian)
 
 ```bash
-sudo apt-get install -y build-essential cmake pkg-config curl zip unzip tar \
-    libxrandr-dev libxinerama-dev libxcursor-dev libxi-dev libxext-dev libgl-dev
+sudo apt-get install -y \
+  build-essential cmake pkg-config curl zip unzip tar \
+  libxrandr-dev libxinerama-dev libxcursor-dev libxi-dev libxext-dev libgl-dev
 ```
 
-## Quick start
+**Optional:**
+
+- **OpenMPI** or **MPICH** — for distributed multi-process evolution
+  (`sudo apt-get install libopenmpi-dev`)
+- **CUDA toolkit** — for future GPU acceleration (not yet active)
+
+## Setup & build
 
 ```bash
-# 1. Clone vcpkg (one-time)
+# Clone the repo
+git clone https://github.com/DanielMarchand/tastyfish.git
+cd tastyfish
+
+# Set up vcpkg (one-time — handles all C++ library dependencies)
 git clone https://github.com/microsoft/vcpkg.git
 ./vcpkg/bootstrap-vcpkg.sh
 
-# 2. Configure (vcpkg will build all deps on first run — ~2 min)
+# Configure & build (first run fetches deps — takes ~2 min)
 cmake -B build -S . \
   -DCMAKE_TOOLCHAIN_FILE=vcpkg/scripts/buildsystems/vcpkg.cmake \
   -DCMAKE_BUILD_TYPE=Release
-
-# 3. Build
 cmake --build build -j$(nproc)
 
-# 4. Run tests
+# Run the test suite
 cd build && ctest --output-on-failure
-
-# Run MPI test with 2 ranks
-mpirun -np 2 --oversubscribe ./tests/test_mpi
 ```
 
-### CMake options
+### Build options
 
-| Option | Default | Effect |
-|--------|---------|--------|
-| `TF_USE_MPI` | ON | Enables MPI island-model evolution |
-| `TF_USE_POLYSCOPE` | ON | Enables Polyscope 3-D viewer |
-| `TF_USE_CUDA` | OFF | Enables CUDA GPU support |
-| `TF_BUILD_TESTS` | ON | Builds the Google Test suite |
+| Option | Default | What it does |
+|--------|---------|--------------|
+| `TF_USE_MPI` | ON | Multi-process island-model evolution |
+| `TF_USE_POLYSCOPE` | ON | 3-D viewer with Dear ImGui debug panels |
+| `TF_USE_CUDA` | OFF | GPU acceleration (planned) |
+| `TF_BUILD_TESTS` | ON | Builds the test suite |
 
-## Project layout
+Pass options at configure time, e.g.
+`cmake -B build -S . -DCMAKE_TOOLCHAIN_FILE=... -DTF_USE_MPI=OFF`
 
-```
-include/tastyfish/   # public headers
-  morphology.h       # Vec3, Vertex, Bar, Neuron, Synapse PODs
-  genome.h           # variable-length genome blueprint
-  sim_state.h        # SoA ECS-lite runtime state
-  pbd.h              # PBD solver + CTRNN step
-  tastyfish.h        # convenience umbrella include
-src/tastyfish/       # implementation (1:1 with headers)
-tests/               # Google Test suite (5 test executables)
-vcpkg.json           # vcpkg manifest (dependency list)
-vcpkg/               # vcpkg checkout (not checked in)
-agent_notes/         # design docs & research (not compiled)
-```
+## Acknowledgements
 
-## GPU support (planned)
+This project draws heavily on the ideas from:
 
-CUDA support is planned for Phase 7. The `TF_USE_CUDA` flag exists but is
-currently unused. Future CUDA kernels will accelerate PBD constraint solving
-and batched CTRNN inference via Eigen-backed or raw CUDA implementations.
+- **Lipson, H. & Pollack, J. B.** "Automatic design and manufacture of robotic
+  lifeforms." *Nature* 406, 974–978 (2000).
+- The broader evolutionary robotics community, including work on NEAT, CTRNN
+  dynamics, and Position Based Dynamics.
