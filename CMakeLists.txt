@@ -11,6 +11,7 @@ set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 option(TF_USE_CUDA      "Enable CUDA/GPU acceleration"         OFF)
 option(TF_USE_MPI       "Enable MPI distributed support"        ON)
 option(TF_USE_POLYSCOPE "Enable Polyscope 3-D viewer"          ON)
+option(TF_USE_DART      "Enable DART physics engine"            ON)
 option(TF_BUILD_TESTS   "Build unit tests"                    ON)
 
 # ---------------------------------------------------------------------------
@@ -24,6 +25,14 @@ find_package(hdf5 CONFIG REQUIRED)
 
 message(STATUS "Eigen3 version: ${Eigen3_VERSION}")
 message(STATUS "spdlog version: ${spdlog_VERSION}")
+
+# ---------------------------------------------------------------------------
+# DART physics engine (via vcpkg)
+# ---------------------------------------------------------------------------
+if(TF_USE_DART)
+    find_package(DART CONFIG REQUIRED)
+    message(STATUS "DART found: ${DART_VERSION}")
+endif()
 
 # ---------------------------------------------------------------------------
 # Polyscope (fetched from GitHub – not in vcpkg)
@@ -74,6 +83,11 @@ target_link_libraries(tastyfish PUBLIC
 if(TF_USE_POLYSCOPE)
     target_link_libraries(tastyfish PUBLIC polyscope)
     target_compile_definitions(tastyfish PUBLIC TF_HAS_POLYSCOPE=1)
+endif()
+
+if(TF_USE_DART)
+    target_link_libraries(tastyfish PUBLIC dart)
+    target_compile_definitions(tastyfish PUBLIC TF_HAS_DART=1)
 endif()
 
 if(TF_USE_MPI)

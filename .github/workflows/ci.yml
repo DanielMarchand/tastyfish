@@ -32,17 +32,12 @@ jobs:
           key: vcpkg-${{ hashFiles('vcpkg.json') }}-${{ runner.os }}
 
       - name: Configure
-        run: |
-          cmake -B build -S . \
-            -DCMAKE_TOOLCHAIN_FILE=vcpkg/scripts/buildsystems/vcpkg.cmake \
-            -DCMAKE_BUILD_TYPE=Release \
-            -DTF_USE_MPI=ON \
-            -DTF_USE_POLYSCOPE=ON \
-            -DTF_BUILD_TESTS=ON \
-            -DTF_USE_CUDA=OFF
+        run: ./scripts/configure.sh
+        env:
+          BUILD_TYPE: Release
 
       - name: Build
-        run: cmake --build build -j$(nproc)
+        run: ./scripts/build.sh
 
       - name: Test
-        run: cd build && ctest --output-on-failure
+        run: ./scripts/test.sh

@@ -2,6 +2,7 @@
   "name": "tastyfish",
   "version": "0.1.0",
   "dependencies": [
+    "dartsim",
     "eigen3",
     "cereal",
     "spdlog",

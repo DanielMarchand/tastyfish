@@ -74,6 +74,12 @@ TEST(DepSmoke, SQLite3) {
 #include <polyscope/polyscope.h>
 #endif
 
+// ---- DART ----
+#ifdef TF_HAS_DART
+#include <dart/simulation/World.hpp>
+#include <dart/dynamics/Skeleton.hpp>
+#endif
+
 // ---- HDF5 ----
 #include <hdf5.h>
 
@@ -85,6 +91,23 @@ TEST(DepSmoke, Polyscope) {
     EXPECT_FALSE(polyscope::options::programName.empty() &&
                  "polyscope default programName should not be empty-string sentinel");
     SUCCEED() << "Polyscope header + link OK";
+}
+#endif
+
+#ifdef TF_HAS_DART
+TEST(DepSmoke, DartWorld) {
+    auto world = dart::simulation::World::create();
+    ASSERT_NE(world, nullptr);
+    EXPECT_EQ(world->getNumSkeletons(), 0u);
+    world->setGravity(Eigen::Vector3d(0.0, -9.81, 0.0));
+    EXPECT_DOUBLE_EQ(world->getGravity().y(), -9.81);
+}
+
+TEST(DepSmoke, DartSkeleton) {
+    auto skel = dart::dynamics::Skeleton::create("test_skel");
+    ASSERT_NE(skel, nullptr);
+    EXPECT_EQ(skel->getName(), "test_skel");
+    EXPECT_EQ(skel->getNumBodyNodes(), 0u);
 }
 #endif
 
